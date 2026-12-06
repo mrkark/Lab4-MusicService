@@ -7,16 +7,22 @@ public class Track {
     private String trackName;
     private String artist;
     private boolean available;
+    private int durationMinutes;
 
     public Track(int id, String trackName, String artist) {
-        this(id, trackName, artist, true);
+        this(id, trackName, artist, true, 3);
     }
 
     public Track(int id, String trackName, String artist, boolean available) {
+        this(id, trackName, artist, available, 3);
+    }
+
+    public Track(int id, String trackName, String artist, boolean available, int durationMinutes) {
         this.id = id;
         this.trackName = trackName;
         this.artist = artist;
         this.available = available;
+        this.durationMinutes = durationMinutes;
     }
 
     public int getId() {
@@ -41,6 +47,10 @@ public class Track {
 
     public void setAvailable(boolean available) {
         this.available = available;
+    }
+
+    public int getDurationMinutes() {
+        return durationMinutes;
     }
 
     @Override

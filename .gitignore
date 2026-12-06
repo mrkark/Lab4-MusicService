@@ -18,3 +18,8 @@ target/
 *.py
 .DS_Store
 Thumbs.db
+
+# Local secret files (must not be committed to Git)
+config/*.local.properties
+*.secret.properties
+.env
