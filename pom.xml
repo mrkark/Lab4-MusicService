@@ -9,7 +9,7 @@
     <version>1.0-SNAPSHOT</version>
 
     <name>music-service</name>
-    <description>ЛР7 - Управление конфигурацией и разделение окружений</description>
+    <description>ЛР8 - Автоматизированное развертывание Java-приложения с помощью Jenkins</description>
 
     <properties>
         <maven.compiler.source>23</maven.compiler.source>
