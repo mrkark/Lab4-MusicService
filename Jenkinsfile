@@ -48,6 +48,12 @@ pipeline {
                 bat 'mvn test'
             }
         }
+        stage('Reliability Testing') {
+            steps {
+                echo 'Running reliability tests (negative, boundary, failure simulation)...'
+                bat 'mvn test -Preliability-tests'
+            }
+        }
         stage('Package') {
             steps {
                 bat 'mvn package -DskipTests'
@@ -184,7 +190,7 @@ pipeline {
     post {
         always {
             junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml'
-            archiveArtifacts allowEmptyArchive: true, artifacts: 'target/*.jar, target/checkstyle-result.xml, config/dev.properties, config/test.properties'
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'target/*.jar, target/checkstyle-result.xml, config/dev.properties, config/test.properties, grafana_dashboard.json'
         }
         success {
             echo "Развертывание и проверка успешно завершены для окружения '${params.ENVIRONMENT}'!"

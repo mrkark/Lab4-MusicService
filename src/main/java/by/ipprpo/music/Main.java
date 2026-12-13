@@ -16,7 +16,7 @@ public class Main {
     private static final Logger logger = LoggerFactory.getLogger(Main.class);
 
     public static void main(String[] args) {
-        logger.info("=== Запуск приложения: Музыкальный сервис (ЛР №8, Вариант 11) ===");
+        logger.info("=== Запуск приложения: Музыкальный сервис (ЛР №9, Вариант 11) ===");
 
         ApplicationConfig config;
         try {
@@ -79,10 +79,12 @@ public class Main {
                 config.getAppName(), config.getEnvironment());
         logger.info("Endpoint метрик: http://localhost:{}/metrics", port);
         logger.info("Веб-интерфейс:   http://localhost:{}/", port);
-        logger.info("Показатели: Total={}, Success={}, Errors={}",
+        logger.info("Показатели: Total={}, Success={}, Errors={}, AppErrors={}, TrackInfoErrors={}",
                 (long) metricsManager.getOperationsTotal(),
                 (long) metricsManager.getOperationsSuccessTotal(),
-                (long) metricsManager.getOperationsErrorTotal());
+                (long) metricsManager.getOperationsErrorTotal(),
+                (long) metricsManager.getApplicationErrorsTotal(),
+                (long) metricsManager.getTrackInfoErrorTotal());
         logger.info("=================================================================");
 
         if (exitImmediately) {

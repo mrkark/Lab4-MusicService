@@ -526,6 +526,181 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 8,
+      "title": "Application Errors & Track Info Failures (Ошибки и сбои метаданных трека)",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 18
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "expr": "application_errors_total",
+          "refId": "A",
+          "legendFormat": "Всего ошибок (application_errors_total)"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "expr": "music_service_track_info_errors_total",
+          "refId": "B",
+          "legendFormat": "Сбои метаданных трека (Вариант 11)"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Reliability Operations: Success vs Error (Успешные и неуспешные операции)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 18
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "expr": "application_reliability_operations_total{result=\"success\"}",
+          "refId": "A",
+          "legendFormat": "Успешные (result=success)"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "expr": "application_reliability_operations_total{result=\"error\"}",
+          "refId": "B",
+          "legendFormat": "Неуспешные (result=error)"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "auto"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Rejections by Reason (Отказы по причинам - ЛР №9)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 18
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "expr": "music_service_rejections_total",
+          "refId": "A",
+          "legendFormat": "{{reason}}"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 40
+          }
+        },
+        "overrides": []
+      }
     }
   ],
   "refresh": "5s",
@@ -535,7 +710,9 @@
     "ipprpo",
     "music-service",
     "variant11",
-    "lab6"
+    "lab6",
+    "lab9",
+    "reliability"
   ],
   "templating": {
     "list": []
@@ -554,8 +731,8 @@
     ]
   },
   "timezone": "",
-  "title": "Music Service Monitoring (ЛР №6, Вариант 11)",
+  "title": "Music Service Monitoring & Reliability (ЛР №6 + ЛР №9, Вариант 11)",
   "uid": "music-service-monitoring",
-  "version": 1,
+  "version": 2,
   "weekStart": ""
 }

@@ -9,7 +9,7 @@
     <version>1.0-SNAPSHOT</version>
 
     <name>music-service</name>
-    <description>ЛР8 - Автоматизированное развертывание Java-приложения с помощью Jenkins</description>
+    <description>ЛР9 - Автоматизированное тестирование надежности Java-приложения и обработка сбоев</description>
 
     <properties>
         <maven.compiler.source>23</maven.compiler.source>
@@ -163,6 +163,23 @@
                         <configuration>
                             <includes>
                                 <include>**/Additional*Test.java</include>
+                            </includes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>reliability-tests</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <version>3.2.5</version>
+                        <configuration>
+                            <includes>
+                                <include>**/*ReliabilityTest.java</include>
                             </includes>
                         </configuration>
                     </plugin>
