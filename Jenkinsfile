@@ -103,7 +103,7 @@ pipeline {
                         )
                         echo [OK] Предыдущая версия сохранена в %BACKUP_JAR%
                     ) else (
-                        echo [INFO] Предыдущая версия application.jar отсутствует (первое развертывание).
+                        echo [INFO] Предыдущая версия application.jar отсутствует - первое развертывание.
                     )
 
                     echo === Копирование нового JAR и внешних конфигураций ===
@@ -167,7 +167,7 @@ pipeline {
                     popd
 
                     if not "%APP_EXIT%"=="0" (
-                        echo [ERROR] Smoke-тест развернутого приложения завершился с ошибкой (код %APP_EXIT%).
+                        echo [ERROR] Smoke-тест развернутого приложения завершился с ошибкой: код %APP_EXIT%.
                         if exist "%BACKUP_JAR%" (
                             echo [ROLLBACK] Восстановление предыдущей версии из %BACKUP_JAR%...
                             copy /Y "%BACKUP_JAR%" "%DEPLOY_JAR%"
