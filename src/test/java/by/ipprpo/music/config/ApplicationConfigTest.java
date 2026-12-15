@@ -26,7 +26,7 @@ public class ApplicationConfigTest {
     void testLoadDevConfiguration() {
         ApplicationConfig devConfig = ApplicationConfig.loadFromFile(Path.of("config", "dev.properties"));
 
-        assertEquals("йййv", devConfig.getEnvironment());
+        assertEquals("dev", devConfig.getEnvironment());
         assertEquals(2, devConfig.getMaxDemoListeningMinutes());
         assertEquals(2, devConfig.getMaxTracksPerPlaylist());
         assertEquals("DEBUG", devConfig.getLoggingLevel());
