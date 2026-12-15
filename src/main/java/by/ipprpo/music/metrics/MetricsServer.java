@@ -1,6 +1,8 @@
 package by.ipprpo.music.metrics;
 
+import by.ipprpo.music.service.FailingTrackMetadataService;
 import by.ipprpo.music.service.PlaylistService;
+import by.ipprpo.music.service.TrackMetadataException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -32,6 +34,7 @@ public class MetricsServer {
 
         server.createContext("/metrics", new MetricsHandler());
         server.createContext("/api/play", new PlayHandler());
+        server.createContext("/api/track-info", new TrackInfoHandler());
         server.createContext("/api/simulate", new SimulateHandler());
         server.createContext("/", new RootHandler());
 
@@ -88,28 +91,74 @@ public class MetricsServer {
         }
     }
 
+    private class TrackInfoHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            Map<String, String> params = parseQueryParams(exchange.getRequestURI().getQuery());
+            int playlistId = parseInteger(params.get("playlistId"), 1);
+            int trackId = parseInteger(params.get("trackId"), 1);
+            boolean simulateFailure = Boolean.parseBoolean(params.getOrDefault("simulateFailure", "false"));
+
+            if (simulateFailure) {
+                try {
+                    new FailingTrackMetadataService().fetchTrackInfo(null);
+                } catch (TrackMetadataException e) {
+                    logger.error("Смоделированный отказ службы метаданных трека: {}", e.getMessage());
+                    metricsManager.recordTrackInfoError();
+                    metricsManager.recordOperationError("dependency_failure");
+                    String json = "{\"success\":false,\"error\":\"" + e.getMessage() + "\"}";
+                    sendJson(exchange, 503, json);
+                    return;
+                }
+            }
+
+            try {
+                String info = playlistService.getTrackInfo(playlistId, trackId);
+                String json = "{\"success\":true,\"info\":\"" + info + "\"}";
+                sendJson(exchange, 200, json);
+            } catch (IllegalArgumentException | TrackMetadataException e) {
+                String json = "{\"success\":false,\"error\":\"" + e.getMessage() + "\"}";
+                sendJson(exchange, 400, json);
+            }
+        }
+    }
+
     private class SimulateHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            logger.info("Запуск симуляции активности приложения для мониторинга...");
+            logger.info("Запуск симуляции штатных и нештатных операций (ЛР №9)...");
 
-            // 5 успешных воспроизведений
+            // Успешные операции воспроизведения и получения информации о треке
             for (int i = 1; i <= 5; i++) {
                 playlistService.playTrack(1, 1);
             }
+            playlistService.getTrackInfo(1, 1);
 
-            // 2 ошибки (недоступный трек и несуществующий трек)
+            // Ошибки: недоступный трек, несуществующий трек и сбой метаданных трека
             playlistService.playTrack(1, 3);
             playlistService.playTrack(1, 999);
-
-            String jsonResponse = "{\"status\":\"ok\",\"simulated\":{\"success\":5,\"errors\":2}}";
-            byte[] responseBytes = jsonResponse.getBytes(StandardCharsets.UTF_8);
-
-            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-            exchange.sendResponseHeaders(200, responseBytes.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(responseBytes);
+            try {
+                new FailingTrackMetadataService().fetchTrackInfo(null);
+            } catch (TrackMetadataException e) {
+                logger.error("Симуляция отказа зависимости метаданных трека: {}", e.getMessage());
+                metricsManager.recordTrackInfoError();
+                metricsManager.recordOperationError("dependency_failure");
             }
+
+            // Восстановление: повторная успешная операция после сбоя
+            playlistService.playTrack(1, 1);
+
+            String jsonResponse = "{\"status\":\"ok\",\"simulated\":{\"success\":7,\"errors\":3}}";
+            sendJson(exchange, 200, jsonResponse);
+        }
+    }
+
+    private void sendJson(HttpExchange exchange, int statusCode, String jsonResponse) throws IOException {
+        byte[] responseBytes = jsonResponse.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        exchange.sendResponseHeaders(statusCode, responseBytes.length);
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write(responseBytes);
         }
     }
 
@@ -122,7 +171,7 @@ public class MetricsServer {
                     + "a{color:#0275d8;text-decoration:none;}a:hover{text-decoration:underline;}"
                     + ".card{background:#f8f9fa;border:1px solid #ddd;padding:15px;margin-bottom:15px;"
                     + "border-radius:6px;}</style></head><body>"
-                    + "<h1>Музыкальный сервис — Лабораторная работа №7</h1>"
+                    + "<h1>Музыкальный сервис — Лабораторная работа №9</h1>"
                     + "<div class='card'><h3>Активная конфигурация ("
                     + playlistService.getConfig().getEnvironment() + "):</h3>"
                     + "<p>Приложение: <b>" + playlistService.getConfig().getAppName() + "</b><br>"
@@ -140,12 +189,18 @@ public class MetricsServer {
                     + "/api/play?playlistId=1&trackId=3 — Ошибка: заблокированный трек (Track 3)</a></li>"
                     + "<li><a href='/api/play?playlistId=1&trackId=999'>"
                     + "/api/play?playlistId=1&trackId=999 — Ошибка: несуществующий трек</a></li>"
+                    + "<li><a href='/api/track-info?playlistId=1&trackId=1'>"
+                    + "/api/track-info?playlistId=1&trackId=1 — Получение информации о треке</a></li>"
+                    + "<li><a href='/api/track-info?playlistId=1&trackId=1&simulateFailure=true'>"
+                    + "/api/track-info?simulateFailure=true — Моделирование сбоя метаданных трека</a></li>"
                     + "<li><a href='/api/simulate'>"
-                    + "/api/simulate — Симуляция трафика (5 успехов + 2 ошибки)</a></li></ul></div>"
+                    + "/api/simulate — Симуляция надежности (успехи + ошибки + восстановление)</a></li></ul></div>"
                     + "<div class='card'><h3>Текущие показатели метрик:</h3>"
                     + "<p>Всего операций: <b>" + (long) metricsManager.getOperationsTotal() + "</b><br>"
                     + "Успешных операций: <b>" + (long) metricsManager.getOperationsSuccessTotal() + "</b><br>"
-                    + "Ошибок: <b>" + (long) metricsManager.getOperationsErrorTotal() + "</b><br>"
+                    + "Неуспешных операций: <b>" + (long) metricsManager.getOperationsErrorTotal() + "</b><br>"
+                    + "Всего ошибок/исключений: <b>" + (long) metricsManager.getApplicationErrorsTotal() + "</b><br>"
+                    + "Ошибок метаданных трека: <b>" + (long) metricsManager.getTrackInfoErrorTotal() + "</b><br>"
                     + "Успешных воспроизведений: <b>" + (long) metricsManager.getPlaybackSuccessTotal() + "</b><br>"
                     + "Ошибок воспроизведения: <b>" + (long) metricsManager.getPlaybackErrorTotal() + "</b></p>"
                     + "</div></body></html>";

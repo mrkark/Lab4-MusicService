@@ -4,6 +4,8 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 public class MetricsManager {
@@ -13,9 +15,14 @@ public class MetricsManager {
     private final Counter operationsTotal;
     private final Counter operationsSuccessTotal;
     private final Counter operationsErrorTotal;
+    private final Counter applicationErrorsTotal;
+    private final Counter reliabilitySuccessTotal;
+    private final Counter reliabilityErrorTotal;
     private final Counter playbackSuccessTotal;
     private final Counter playbackErrorTotal;
+    private final Counter trackInfoErrorTotal;
     private final Timer playbackTimer;
+    private final Map<String, Counter> rejectionCounters = new ConcurrentHashMap<>();
 
     public MetricsManager() {
         this.registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
@@ -32,12 +39,30 @@ public class MetricsManager {
                 .description("Total number of failed operations")
                 .register(registry);
 
+        this.applicationErrorsTotal = Counter.builder("application_errors_total")
+                .description("Total number of detected application errors and exceptions")
+                .register(registry);
+
+        this.reliabilitySuccessTotal = Counter.builder("application_reliability_operations_total")
+                .tag("result", "success")
+                .description("Reliability tracking: successful operations")
+                .register(registry);
+
+        this.reliabilityErrorTotal = Counter.builder("application_reliability_operations_total")
+                .tag("result", "error")
+                .description("Reliability tracking: failed or rejected operations")
+                .register(registry);
+
         this.playbackSuccessTotal = Counter.builder("music_service_playback_success_total")
                 .description("Total number of successful track playbacks")
                 .register(registry);
 
         this.playbackErrorTotal = Counter.builder("music_service_playback_error_total")
                 .description("Total number of failed playback attempts (e.g. unavailable track)")
+                .register(registry);
+
+        this.trackInfoErrorTotal = Counter.builder("music_service_track_info_errors_total")
+                .description("Total number of track metadata dependency failures (Variant 11)")
                 .register(registry);
 
         this.playbackTimer = Timer.builder("music_service_playback_duration_seconds")
@@ -53,24 +78,56 @@ public class MetricsManager {
     public void recordOperationSuccess() {
         operationsTotal.increment();
         operationsSuccessTotal.increment();
+        reliabilitySuccessTotal.increment();
     }
 
     public void recordOperationError() {
+        recordOperationError("general");
+    }
+
+    public void recordOperationError(String reason) {
         operationsTotal.increment();
         operationsErrorTotal.increment();
+        applicationErrorsTotal.increment();
+        reliabilityErrorTotal.increment();
+        incrementRejectionCounter(reason);
     }
 
     public void recordPlaybackSuccess(long durationMillis) {
         operationsTotal.increment();
         operationsSuccessTotal.increment();
+        reliabilitySuccessTotal.increment();
         playbackSuccessTotal.increment();
         playbackTimer.record(durationMillis, TimeUnit.MILLISECONDS);
     }
 
     public void recordPlaybackError() {
+        recordPlaybackError("playback_failed");
+    }
+
+    public void recordPlaybackError(String reason) {
         operationsTotal.increment();
         operationsErrorTotal.increment();
+        applicationErrorsTotal.increment();
+        reliabilityErrorTotal.increment();
         playbackErrorTotal.increment();
+        incrementRejectionCounter(reason);
+    }
+
+    public void recordTrackInfoError() {
+        applicationErrorsTotal.increment();
+        trackInfoErrorTotal.increment();
+        incrementRejectionCounter("dependency_failure");
+    }
+
+    private void incrementRejectionCounter(String reason) {
+        String normalizedReason = (reason == null || reason.isBlank()) ? "unknown" : reason.trim();
+        Counter counter = rejectionCounters.computeIfAbsent(normalizedReason, key ->
+                Counter.builder("music_service_rejections_total")
+                        .tag("reason", key)
+                        .description("Rejected operations grouped by failure reason")
+                        .register(registry));
+        counter.increment();
     }
 
     public String scrape() {
@@ -93,11 +150,32 @@ public class MetricsManager {
         return operationsErrorTotal.count();
     }
 
+    public double getApplicationErrorsTotal() {
+        return applicationErrorsTotal.count();
+    }
+
+    public double getReliabilitySuccessTotal() {
+        return reliabilitySuccessTotal.count();
+    }
+
+    public double getReliabilityErrorTotal() {
+        return reliabilityErrorTotal.count();
+    }
+
     public double getPlaybackSuccessTotal() {
         return playbackSuccessTotal.count();
     }
 
     public double getPlaybackErrorTotal() {
         return playbackErrorTotal.count();
+    }
+
+    public double getTrackInfoErrorTotal() {
+        return trackInfoErrorTotal.count();
+    }
+
+    public double getRejectionsByReason(String reason) {
+        Counter counter = rejectionCounters.get(reason);
+        return counter != null ? counter.count() : 0.0;
     }
 }

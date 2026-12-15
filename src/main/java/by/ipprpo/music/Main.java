@@ -1,16 +1,14 @@
 package by.ipprpo.music;
 
+import by.ipprpo.music.DeploymentSmokeRunner.SmokeTestReport;
 import by.ipprpo.music.config.ApplicationConfig;
 import by.ipprpo.music.config.ConfigurationException;
-import by.ipprpo.music.entity.Track;
-import by.ipprpo.music.entity.User;
 import by.ipprpo.music.metrics.MetricsManager;
 import by.ipprpo.music.metrics.MetricsServer;
 import by.ipprpo.music.repository.IPlaylistRepository;
 import by.ipprpo.music.repository.PlaylistRepository;
 import by.ipprpo.music.service.PlaylistService;
 import java.io.IOException;
-import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,7 +16,7 @@ public class Main {
     private static final Logger logger = LoggerFactory.getLogger(Main.class);
 
     public static void main(String[] args) {
-        logger.info("=== Запуск приложения: Музыкальный сервис (ЛР №7, Вариант 11) ===");
+        logger.info("=== Запуск приложения: Музыкальный сервис (ЛР №9, Вариант 11) ===");
 
         ApplicationConfig config;
         try {
@@ -31,6 +29,7 @@ public class Main {
         }
 
         boolean checkConfigOnly = hasFlag(args, "--check-config");
+        boolean smokeTestOnly = hasFlag(args, "--smoke-test");
         boolean demoOnly = hasFlag(args, "--demo");
         boolean exitImmediately = hasFlag(args, "--exit") || hasFlag(args, "--test");
 
@@ -51,11 +50,17 @@ public class Main {
         MetricsManager metricsManager = MetricsManager.getInstance();
         PlaylistService playlistService = new PlaylistService(repository, metricsManager, config);
 
-        runDomainScenario(playlistService, repository, config);
+        SmokeTestReport report = DeploymentSmokeRunner.runAndVerify(playlistService, repository, config);
+        if (!report.isPassed()) {
+            logger.error("Проверка развернутого сценария завершилась ошибкой: {}", report.getFailureReason());
+            System.err.println("SMOKE TEST FAILED: " + report.getFailureReason());
+            System.exit(1);
+            return;
+        }
 
-        if (demoOnly) {
-            logger.info("Демонстрационный сценарий (--demo) для окружения '{}' завершен.",
-                    config.getEnvironment());
+        if (smokeTestOnly || demoOnly) {
+            logger.info("Демонстрационная проверка развертывания для окружения '{}' успешно завершена: {}",
+                    config.getEnvironment(), report.formatSummary());
             return;
         }
 
@@ -74,10 +79,12 @@ public class Main {
                 config.getAppName(), config.getEnvironment());
         logger.info("Endpoint метрик: http://localhost:{}/metrics", port);
         logger.info("Веб-интерфейс:   http://localhost:{}/", port);
-        logger.info("Показатели: Total={}, Success={}, Errors={}",
+        logger.info("Показатели: Total={}, Success={}, Errors={}, AppErrors={}, TrackInfoErrors={}",
                 (long) metricsManager.getOperationsTotal(),
                 (long) metricsManager.getOperationsSuccessTotal(),
-                (long) metricsManager.getOperationsErrorTotal());
+                (long) metricsManager.getOperationsErrorTotal(),
+                (long) metricsManager.getApplicationErrorsTotal(),
+                (long) metricsManager.getTrackInfoErrorTotal());
         logger.info("=================================================================");
 
         if (exitImmediately) {
@@ -94,59 +101,6 @@ public class Main {
             Thread.currentThread().interrupt();
             metricsServer.stop();
         }
-    }
-
-    private static void runDomainScenario(
-            PlaylistService playlistService,
-            IPlaylistRepository repository,
-            ApplicationConfig config) {
-        logger.info("--- Сценарий Варианта 11: окружение='{}', maxTracks={}, maxDemoMinutes={} ---",
-                config.getEnvironment(),
-                config.getMaxTracksPerPlaylist(),
-                config.getMaxDemoListeningMinutes());
-
-        User user = new User(1, "Ivan");
-        playlistService.createPlaylist(1, user, "Imagine Dragons - Mix");
-
-        List<Track> candidateTracks = List.of(
-                new Track(1, "Believer", "Imagine Dragons", true, 2),
-                new Track(2, "Natural", "Imagine Dragons", true, 3),
-                new Track(3, "Thunder", "Imagine Dragons", true, 2),
-                new Track(4, "Demons", "Imagine Dragons", true, 3),
-                new Track(5, "Whatever It Takes", "Imagine Dragons", true, 2),
-                new Track(6, "Bones", "Imagine Dragons", true, 3)
-        );
-
-        logger.info("--- 1. Добавление треков в плейлист (лимит: {}) ---", config.getMaxTracksPerPlaylist());
-        int addedCount = 0;
-        int rejectedCount = 0;
-        for (Track track : candidateTracks) {
-            if (playlistService.addTrackToPlaylist(1, track)) {
-                addedCount++;
-            } else {
-                rejectedCount++;
-            }
-        }
-        logger.info("Итог добавления в плейлист [{}]: добавлено={}, отклонено по лимиту={}",
-                config.getEnvironment(), addedCount, rejectedCount);
-
-        logger.info("--- 2. Демонстрационное прослушивание (лимит: {} мин) ---",
-                config.getMaxDemoListeningMinutes());
-        for (Track track : repository.findById(1).getTracks()) {
-            playlistService.playTrackInDemoMode(1, track.getId());
-        }
-        logger.info("Итог демо-прослушивания [{}]: использовано {} из {} мин (осталось {} мин)",
-                config.getEnvironment(),
-                playlistService.getUsedDemoListeningMinutes(user.getId()),
-                config.getMaxDemoListeningMinutes(),
-                playlistService.getRemainingDemoListeningMinutes(user.getId()));
-
-        logger.info("--- 3. Тестовая операция изменения настроек учетной записи ---");
-        boolean updated = playlistService.updateAccountSettings(user, "LOSSLESS", false);
-        logger.info("Результат изменения настроек учетной записи: {} (quality='{}', notifications={})",
-                updated ? "УСПЕШНО" : "ОТКЛОНЕНО",
-                user.getPreferredQuality(),
-                user.isNotificationsEnabled());
     }
 
     private static boolean hasFlag(String[] args, String flag) {

@@ -23,3 +23,8 @@ Thumbs.db
 config/*.local.properties
 *.secret.properties
 .env
+
+# Deployment and backup directories (must not be committed to Git)
+deploy/
+backup/
+previous-application.jar
