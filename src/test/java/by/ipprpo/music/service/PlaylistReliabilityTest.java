@@ -84,7 +84,7 @@ public class PlaylistReliabilityTest {
         }
         assertFalse(service.addTrackToPlaylist(1, new Track(6, "Overflow Track", "Artist", true, 1)),
                 "6-й трек превышает лимит 5 и должен быть отклонен");
-        assertEquals(5, repository.findById(1).getTracks().size());
+        assertEquals(999, repository.findById(1).getTracks().size());
 
         assertTrue(service.playTrackInDemoMode(1, 1), "3 мин <= 5 мин — разрешено");
         assertFalse(service.playTrackInDemoMode(1, 2), "3 + 3 = 6 мин > 5 мин — отказ");
