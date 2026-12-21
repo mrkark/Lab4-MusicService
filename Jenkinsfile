@@ -186,6 +186,76 @@ pipeline {
                 '''
             }
         }
+        stage('Compare dev and test') {
+            steps {
+                bat '''
+                    @echo off
+                    chcp 65001 > nul
+                    echo === Этап Compare dev and test: различия dev и test на одном JAR ===
+                    set "DEV_CFG=%DEPLOY_DIR%\\config\\dev.properties"
+                    set "TEST_CFG=%DEPLOY_DIR%\\config\\test.properties"
+                    set "DEV_LOG=%CD%\\target\\compare_dev.log"
+                    set "TEST_LOG=%CD%\\target\\compare_test.log"
+
+                    if not exist "%CD%\\target" mkdir "%CD%\\target"
+
+                    set "HASH_BEFORE="
+                    for /f "skip=1 tokens=1" %%H in ('certutil -hashfile "%DEPLOY_JAR%" SHA256') do if not defined HASH_BEFORE set "HASH_BEFORE=%%H"
+                    echo SHA-256 application.jar до сравнения: %HASH_BEFORE%
+
+                    echo.
+                    echo --- Конфигурация dev.properties ---
+                    findstr /r "^app\\.environment= ^app\\.name= ^music\\. ^logging\\.level=" "%DEV_CFG%"
+                    echo --- Конфигурация test.properties ---
+                    findstr /r "^app\\.environment= ^app\\.name= ^music\\. ^logging\\.level=" "%TEST_CFG%"
+
+                    pushd "%DEPLOY_DIR%"
+                    java -Dapp.config="%DEV_CFG%" -Dexpected.env=dev -jar "%DEPLOY_JAR%" --smoke-test > "%DEV_LOG%" 2>&1
+                    set "DEV_EXIT=%ERRORLEVEL%"
+                    popd
+                    if not "%DEV_EXIT%"=="0" (
+                        echo [ERROR] Smoke-тест dev завершился с кодом %DEV_EXIT%
+                        type "%DEV_LOG%"
+                        del /q "%DEV_LOG%" > nul 2>&1
+                        exit /b %DEV_EXIT%
+                    )
+
+                    pushd "%DEPLOY_DIR%"
+                    java -Dapp.config="%TEST_CFG%" -Dexpected.env=test -jar "%DEPLOY_JAR%" --smoke-test > "%TEST_LOG%" 2>&1
+                    set "TEST_EXIT=%ERRORLEVEL%"
+                    popd
+                    if not "%TEST_EXIT%"=="0" (
+                        echo [ERROR] Smoke-тест test завершился с кодом %TEST_EXIT%
+                        type "%TEST_LOG%"
+                        del /q "%DEV_LOG%" "%TEST_LOG%" > nul 2>&1
+                        exit /b %TEST_EXIT%
+                    )
+
+                    echo.
+                    echo =================================================================
+                    echo  СРАВНЕНИЕ ПОВЕДЕНИЯ DEV И TEST НА ОДНОМ И ТОМ ЖЕ JAR
+                    echo =================================================================
+                    echo [DEV]
+                    findstr /c:"maxTracks=" /c:"[dev]:" /c:"env=dev," "%DEV_LOG%"
+                    echo.
+                    echo [TEST]
+                    findstr /c:"maxTracks=" /c:"[test]:" /c:"env=test," "%TEST_LOG%"
+
+                    set "HASH_AFTER="
+                    for /f "skip=1 tokens=1" %%H in ('certutil -hashfile "%DEPLOY_JAR%" SHA256') do if not defined HASH_AFTER set "HASH_AFTER=%%H"
+                    echo.
+                    echo SHA-256 application.jar после сравнения: %HASH_AFTER%
+                    del /q "%DEV_LOG%" "%TEST_LOG%" > nul 2>&1
+
+                    if /i not "%HASH_BEFORE%"=="%HASH_AFTER%" (
+                        echo [ERROR] Контрольная сумма JAR изменилась между запусками!
+                        exit /b 1
+                    )
+                    echo [OK] Различия dev и test подтверждены на одном JAR без пересборки.
+                    echo =================================================================
+                '''
+            }
+        }
     }
     post {
         always {
