@@ -50,13 +50,6 @@ public class Main {
         MetricsManager metricsManager = MetricsManager.getInstance();
         PlaylistService playlistService = new PlaylistService(repository, metricsManager, config);
 
-        if (smokeTestOnly) {
-            logger.error("Имитация сбоя при запуске развернутой версии (тест отката из backup)");
-            System.err.println("SIMULATED DEPLOYMENT FAILURE: rollback from backup test.");
-            System.exit(1);
-            return;
-        }
-
         SmokeTestReport report = DeploymentSmokeRunner.runAndVerify(playlistService, repository, config);
         if (!report.isPassed()) {
             logger.error("Проверка развернутого сценария завершилась ошибкой: {}", report.getFailureReason());
